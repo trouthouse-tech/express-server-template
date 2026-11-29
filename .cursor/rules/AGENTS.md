@@ -52,6 +52,12 @@ BEFORE implementing ANY feature, you MUST:
 - MUST initialize managed clients once at startup; null-check before use → `500`.
 - Supabase edge functions MUST ONLY call Railway endpoints.
 
+## Security ([015](../architecture/015-security-baseline.md))
+
+- MUST bind `127.0.0.1` by default; MUST NOT use open `cors()` (allowlist via `CORS_ALLOWED_ORIGINS`).
+- MUST protect secret-gated routes with `createRequireSecretMiddleware`; NEVER let a missing secret mean "open"; NEVER compare secrets with `===`/`!==`.
+- NEVER return `err.message` to callers; NEVER put keys in `NEXT_PUBLIC_*`.
+
 ## Logging
 
 Use emoji prefixes: `🚀` `✅` `❌` `📥` `📤` `🤖` `💾`
@@ -68,3 +74,4 @@ Use emoji prefixes: `🚀` `✅` `❌` `📥` `📤` `🤖` `💾`
 - [008 – Domain models](../architecture/008-domain-models.md)
 - [009 – Stripe Checkout one-time payment](../architecture/009-stripe-checkout-one-time-payment.md)
 - [010 – No SQL functions](../architecture/010-no-sql-functions.md)
+- [015 – Security baseline](../architecture/015-security-baseline.md)

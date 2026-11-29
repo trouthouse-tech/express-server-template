@@ -15,14 +15,22 @@ export const setupErrorHandling = (app: Express): void => {
     });
   });
 
-  // Global error handler
-  app.use((err: Error, req: Request, res: Response, next: NextFunction) => {
-    console.error('Error:', err);
+  // Global error handler: log the details, never send them to the caller.
+  app.use((err: Error & { status?: number; type?: string }, req: Request, res: Response, _next: NextFunction) => {
+    console.error('❌ Error:', err);
+
+    if (err.type === 'entity.too.large') {
+      res.status(413).json({ success: false, error: 'Request body too large' });
+      return;
+    }
+    if (err.type === 'entity.parse.failed') {
+      res.status(400).json({ success: false, error: 'Invalid JSON body' });
+      return;
+    }
 
     res.status(500).json({
       success: false,
-      error: err.message || 'Internal Server Error',
-      message: 'An unexpected error occurred',
+      error: 'Internal server error',
     });
   });
 };

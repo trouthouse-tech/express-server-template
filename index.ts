@@ -5,6 +5,8 @@ dotenv.config();
 
 const app = express();
 const PORT = Number(process.env.PORT) || 3000;
+// Loopback by default; set API_BIND_HOST only when another device must reach this API directly.
+const BIND_HOST = process.env.API_BIND_HOST?.trim() || '127.0.0.1';
 
 // Early middleware setup
 import { setupEarlyMiddleware } from './src/services/middleware';
@@ -23,6 +25,7 @@ setupErrorHandling(app);
 import { startServer } from './src/services/server';
 startServer(app, {
   port: PORT,
+  host: BIND_HOST,
   environment: process.env.NODE_ENV || 'development'
 });
 
