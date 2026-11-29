@@ -18,6 +18,9 @@ src/services/
   middleware/
   health/
   server/
+  security/        # createRequireSecretMiddleware (ADR 015)
+src/utils/
+  http/            # safeEqualSecret, parseCorsOrigins, readBearerOrHeader
 ```
 
 - Factory routers (`createHealthRouter(): Router`).
@@ -66,7 +69,7 @@ Add `src/services/managed/` per [004](./004-managed-clients-and-startup-init.md)
 
 | Folder | Role |
 |--------|------|
-| `middleware/`, `health/`, `server/` | Cross-cutting |
+| `middleware/`, `health/`, `server/`, `security/` | Cross-cutting |
 | `{feature}/` | Feature routers, handlers, `processX()` |
 | `managed/` | Shared client init |
 
