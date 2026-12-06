@@ -11,7 +11,7 @@ const maxBodyBytes = (): string =>
   process.env.DISPATCHER_MAX_BODY_BYTES?.trim() || '52428800';
 
 export const setupEarlyMiddleware = (app: Express): void => {
-  const allowedOrigins = parseCorsOrigins();
+  const allowedOrigins = parseCorsOrigins(process.env.CORS_ALLOWED_ORIGINS);
 
   app.use(
     cors({

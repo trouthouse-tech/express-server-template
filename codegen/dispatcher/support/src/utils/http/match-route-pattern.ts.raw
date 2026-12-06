@@ -1,0 +1,23 @@
+/**
+ * True when `path` matches a catalog route `pattern` such as `/api/data/things/:id`. A `:name` segment
+ * matches exactly one non-empty path segment; every other segment must match literally. Query strings
+ * on `path` are ignored (same rule as the main gateway).
+ */
+export const matchRoutePattern = (pattern: string, path: string): boolean => {
+  const pathOnly = path.split('?')[0];
+  if (pattern === pathOnly) {
+    return true;
+  }
+  if (!pattern.includes('/:')) {
+    return false;
+  }
+  const patternSegments = pattern.split('/');
+  const pathSegments = pathOnly.split('/');
+  if (patternSegments.length !== pathSegments.length) {
+    return false;
+  }
+  return patternSegments.every((segment, index) => {
+    const actual = pathSegments[index];
+    return segment.startsWith(':') ? actual.length > 0 : segment === actual;
+  });
+};

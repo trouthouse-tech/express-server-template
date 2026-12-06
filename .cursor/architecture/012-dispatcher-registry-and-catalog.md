@@ -36,6 +36,12 @@ A project dispatcher needs two lists: the upstream services it may spawn and pro
 2. Add a `dispatcher_exposed_endpoints` row (storage migration with `ON CONFLICT DO NOTHING`, or the dispatcher web).
 3. Wait for the main gateway's catalog cache (or restart it). No change to this repo or the main gateway's registry.
 
+## API spawn env, CORS and route patterns (2026-12)
+
+- The API service spawns with `CANONICAL_DATA_ACCESS_MODE=direct` and `STORAGE_URL=http://127.0.0.1:{storage port}` next to `PORT` and `NODE_ENV`; `STORAGE_SECRET` comes from the paired credential. Without them the API cannot reach storage.
+- `setupEarlyMiddleware` calls `parseCorsOrigins(process.env.CORS_ALLOWED_ORIGINS)`. The dispatcher's copy of the helper has the base template's signature, so whichever copy the repo holds works; `.env.example` sets `CORS_ALLOWED_ORIGINS` to the dispatcher web origin.
+- Catalog rows may use `:param` segments (`/api/data/things/:id`). `isCatalogGatewayPathAllowed` matches them with `matchRoutePattern` (one non-empty segment per `:param`), the same rule as the main gateway, so the API's `proxyPathsAllowlist` stays `["/api/health"]` and every data route must be a catalog row (storage template ADR 012).
+
 ## Related
 
 - [011 - Project dispatcher role](./011-project-dispatcher-role.md)
