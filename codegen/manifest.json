@@ -1274,6 +1274,17 @@
           "raw": true
         },
         {
+          "id": "support:src/utils/http/match-route-pattern.ts",
+          "path": "src/utils/http/match-route-pattern.ts",
+          "each": "once",
+          "roles": [
+            "dispatcher"
+          ],
+          "mode": "if_missing",
+          "template": "dispatcher/support/src/utils/http/match-route-pattern.ts.raw",
+          "raw": true
+        },
+        {
           "id": "support:src/utils/http/read-single-header.ts",
           "path": "src/utils/http/read-single-header.ts",
           "each": "once",

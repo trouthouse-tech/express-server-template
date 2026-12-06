@@ -43,7 +43,9 @@
         "startCommand": "npm run start",
         "env": {
           "PORT": "<%= it.dispatcher.ports.api %>",
-          "NODE_ENV": "development"
+          "NODE_ENV": "development",
+          "CANONICAL_DATA_ACCESS_MODE": "direct",
+          "STORAGE_URL": "http://127.0.0.1:<%= it.dispatcher.ports.storage %>"
         },
         "credentials": [
           { "name": <%~ it.h.json(it.dispatcher.secrets.storage) %>, "childEnv": "STORAGE_SECRET" }

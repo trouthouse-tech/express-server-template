@@ -1,3 +1,4 @@
+import { matchRoutePattern } from '../../utils/http/match-route-pattern';
 import type { DispatcherCatalogFile } from '../../model/dispatcher-catalog';
 
 let catalogSnapshot: DispatcherCatalogFile | null = null;
@@ -25,7 +26,7 @@ export const getDispatcherCatalogSnapshot = (): DispatcherCatalogFile => {
 };
 
 /**
- * Returns true if a gateway path is declared on any catalog endpoint.
+ * Returns true if a gateway path matches any catalog endpoint (`:id` segments match one segment).
  */
 export const isCatalogGatewayPathAllowed = (requestPath: string): boolean => {
   if (!catalogSnapshot) {
@@ -35,7 +36,7 @@ export const isCatalogGatewayPathAllowed = (requestPath: string): boolean => {
   const pathOnly = requestPath.split('?')[0];
   for (const project of catalog.projects) {
     for (const endpoint of project.endpoints) {
-      if (endpoint.path === pathOnly) {
+      if (matchRoutePattern(endpoint.path, pathOnly)) {
         return true;
       }
     }
