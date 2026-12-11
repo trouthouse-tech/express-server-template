@@ -22,6 +22,9 @@ const FORWARD_ALLOW = new Set([
   'accept-encoding',
   'authorization',
   'x-storage-secret',
+  // Route-level secrets checked by the upstream API itself (cron callers, Feature List Manager receive).
+  'x-cron-secret',
+  'x-feature-list-manager-receive-secret',
 ]);
 
 const normalizeHeaderName = (name: string): string => name.toLowerCase();
