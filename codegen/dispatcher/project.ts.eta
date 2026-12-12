@@ -14,8 +14,5 @@ export const API_SERVICE_ID = <%~ it.h.tsQuote(it.dispatcher.service_ids.api) %>
 /** Env var holding the storage secret (same value as STORAGE_DISPATCHER_SECRET in the storage repo). */
 export const STORAGE_SECRET_ENV_VAR = <%~ it.h.tsQuote(it.dispatcher.secrets.storage) %>;
 
-/** Loopback port this dispatcher listens on when PORT is unset. */
-export const DEFAULT_PORT = <%= it.dispatcher.ports.dispatcher %>;
-
-/** Dispatcher web port, allowed by CORS when WEB_APP_ORIGIN is unset. */
-export const DISPATCHER_WEB_PORT = <%= it.dispatcher.ports.web %>;
+// No ports here: the main gateway gives this dispatcher a runtime port (its ADR 017), and this
+// dispatcher gives storage and the API theirs the same way (autoPort in dispatcher.services.json).

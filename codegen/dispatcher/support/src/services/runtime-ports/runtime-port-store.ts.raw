@@ -1,0 +1,105 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { getWorkersDir } from '../../utils/worker/get-workers-dir';
+import { readWorkerManifest } from '../worker-lifecycle/worker-manifest-io';
+
+/**
+ * Ports this dispatcher handed to `autoPort` services (storage, API), keyed by service id. A lease exists
+ * only while its worker runs: taken right before spawn, released on stop or a failed start, so a stopped
+ * service has no address. `lastPorts` remembers where each ran so a restart usually keeps its port.
+ * `data/workers/runtime-ports.json` is the durable copy.
+ */
+const leases = new Map<string, number>();
+const lastPorts = new Map<string, number>();
+const listeners = new Set<() => void>();
+let loaded = false;
+
+const storePath = (): string => path.join(getWorkersDir(), 'runtime-ports.json');
+
+const isPidAlive = (pid: number): boolean => {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch {
+    return false;
+  }
+};
+
+const persist = (): void => {
+  try {
+    fs.mkdirSync(getWorkersDir(), { recursive: true });
+    const file = { leases: Object.fromEntries(leases), lastPorts: Object.fromEntries(lastPorts) };
+    fs.writeFileSync(storePath(), `${JSON.stringify(file, null, 2)}\n`);
+  } catch (error) {
+    console.error('❌ [runtime-ports] Failed to persist port leases:', error);
+  }
+};
+
+const notify = (): void => {
+  for (const listener of listeners) {
+    listener();
+  }
+};
+
+/** Loads persisted leases once, keeping only those whose worker (manifest pid) is still alive. */
+const ensureLoaded = (): void => {
+  if (loaded) return;
+  loaded = true;
+  let raw: { leases?: Record<string, unknown>; lastPorts?: Record<string, unknown> } = {};
+  try {
+    raw = JSON.parse(fs.readFileSync(storePath(), 'utf8')) as typeof raw;
+  } catch {
+    return;
+  }
+  for (const [serviceId, port] of Object.entries(raw.lastPorts ?? {})) {
+    if (typeof port === 'number' && port > 0) lastPorts.set(serviceId, port);
+  }
+  for (const [serviceId, port] of Object.entries(raw.leases ?? {})) {
+    const pid = readWorkerManifest(serviceId)?.pid;
+    if (typeof port === 'number' && port > 0 && pid && isPidAlive(pid)) {
+      leases.set(serviceId, port);
+    }
+  }
+  persist();
+};
+
+/** The port a running autoPort service listens on, or undefined when it is stopped. */
+export const getRuntimePort = (serviceId: string): number | undefined => {
+  ensureLoaded();
+  return leases.get(serviceId);
+};
+
+/** The port a service last ran on (kept after it stops), or undefined. */
+export const getLastRuntimePort = (serviceId: string): number | undefined => {
+  ensureLoaded();
+  return lastPorts.get(serviceId);
+};
+
+/** Every leased port, for skipping them when picking the next free one. */
+export const listRuntimePorts = (): Map<string, number> => {
+  ensureLoaded();
+  return new Map(leases);
+};
+
+/** Records the port a service is about to start on. */
+export const setRuntimePort = (serviceId: string, port: number): void => {
+  ensureLoaded();
+  if (leases.get(serviceId) === port) return;
+  leases.set(serviceId, port);
+  lastPorts.set(serviceId, port);
+  persist();
+  notify();
+};
+
+/** Forgets a service's port after it stopped or failed to start. */
+export const releaseRuntimePort = (serviceId: string): void => {
+  ensureLoaded();
+  if (!leases.delete(serviceId)) return;
+  persist();
+  notify();
+};
+
+/** Called whenever a lease is taken or released, so the registry snapshot can rebuild addresses. */
+export const onRuntimePortsChanged = (listener: () => void): void => {
+  listeners.add(listener);
+};

@@ -1,0 +1,21 @@
+import { findFreePort } from './find-free-port';
+import { getLastRuntimePort, getRuntimePort, listRuntimePorts, setRuntimePort } from './runtime-port-store';
+
+/**
+ * Takes a port for an autoPort service right before it spawns: the port it already holds, else the port
+ * it last ran on when still free, else the next free port. The registry snapshot rebuilds so the
+ * service's upstream URL (and the API's STORAGE_URL) follow.
+ */
+export const processLeaseRuntimePort = async (serviceId: string): Promise<number> => {
+  const current = getRuntimePort(serviceId);
+  const skip = new Set<number>();
+  const ownPort = Number(process.env.PORT);
+  if (ownPort > 0) skip.add(ownPort);
+  for (const [id, port] of listRuntimePorts()) {
+    if (id !== serviceId) skip.add(port);
+  }
+  const port = await findFreePort(skip, current ?? getLastRuntimePort(serviceId));
+  setRuntimePort(serviceId, port);
+  console.log(`🔌 [runtime-ports] ${serviceId} → port ${port}`);
+  return port;
+};

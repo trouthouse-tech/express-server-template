@@ -36,7 +36,7 @@ export const processProxyRequest = async (req: Request, res: Response): Promise<
   const path = req.path;
   await ensureDispatcherCatalogLoaded();
   const snapshot = getRegistrySnapshot();
-  const service = snapshot.pathMatcher.match(path);
+  let service = snapshot.pathMatcher.match(path);
 
   if (!service) {
     res.status(404).json({ success: false, error: 'Not found' });
@@ -81,6 +81,8 @@ export const processProxyRequest = async (req: Request, res: Response): Promise<
     if (readStopWorkersAfterProxy() && spawnedServiceIds.length > 0) {
       retainEphemeralWorkers(spawnedServiceIds);
     }
+    // A runtime-port service got its address when it started: read it again (ADR 014).
+    service = getRegistrySnapshot().servicesById.get(service.id) ?? service;
   } catch (error) {
     const readable = formatServiceUnavailableError(service, error);
     const message = error instanceof Error ? error.message : 'Service unavailable';

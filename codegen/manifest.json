@@ -889,6 +889,61 @@
           "raw": true
         },
         {
+          "id": "support:src/services/runtime-ports/find-free-port.ts",
+          "path": "src/services/runtime-ports/find-free-port.ts",
+          "each": "once",
+          "roles": [
+            "dispatcher"
+          ],
+          "mode": "if_missing",
+          "template": "dispatcher/support/src/services/runtime-ports/find-free-port.ts.raw",
+          "raw": true
+        },
+        {
+          "id": "support:src/services/runtime-ports/index.ts",
+          "path": "src/services/runtime-ports/index.ts",
+          "each": "once",
+          "roles": [
+            "dispatcher"
+          ],
+          "mode": "if_missing",
+          "template": "dispatcher/support/src/services/runtime-ports/index.ts.raw",
+          "raw": true
+        },
+        {
+          "id": "support:src/services/runtime-ports/process-lease-runtime-port.ts",
+          "path": "src/services/runtime-ports/process-lease-runtime-port.ts",
+          "each": "once",
+          "roles": [
+            "dispatcher"
+          ],
+          "mode": "if_missing",
+          "template": "dispatcher/support/src/services/runtime-ports/process-lease-runtime-port.ts.raw",
+          "raw": true
+        },
+        {
+          "id": "support:src/services/runtime-ports/runtime-port-store.ts",
+          "path": "src/services/runtime-ports/runtime-port-store.ts",
+          "each": "once",
+          "roles": [
+            "dispatcher"
+          ],
+          "mode": "if_missing",
+          "template": "dispatcher/support/src/services/runtime-ports/runtime-port-store.ts.raw",
+          "raw": true
+        },
+        {
+          "id": "support:src/utils/url/with-port.ts",
+          "path": "src/utils/url/with-port.ts",
+          "each": "once",
+          "roles": [
+            "dispatcher"
+          ],
+          "mode": "if_missing",
+          "template": "dispatcher/support/src/utils/url/with-port.ts.raw",
+          "raw": true
+        },
+        {
           "id": "support:src/services/security/assert-client-ip-allowed.ts",
           "path": "src/services/security/assert-client-ip-allowed.ts",
           "each": "once",

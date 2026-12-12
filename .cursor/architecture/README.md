@@ -17,7 +17,7 @@ ADRs for **express-server-template** and apps created from it.
 11. [011 – Project dispatcher role](./011-project-dispatcher-role.md) — `dispatcher` repos: loopback dispatcher that spawns and proxies storage + API for the main gateway; generic code plus `src/config/project.ts`.
 12. [012 – Dispatcher registry and catalog](./012-dispatcher-registry-and-catalog.md) — `dispatcher.services.json` services; exposed paths are storage rows, validated against registry prefixes.
 13. [013 – Dispatcher secrets per hop](./013-dispatcher-secrets-per-hop.md) — gate, admin and storage secrets per hop; env var names only.
-14. [014 – Dispatcher naming and ports](./014-dispatcher-naming-and-ports.md) — `{project}-storage` / `-api` / `-dispatcher` ids, four loopback ports from Code Control, spawn folders under `STUDIO_REPOS_ROOT`.
+14. [014 – Dispatcher naming and ports](./014-dispatcher-naming-and-ports.md) — `{project}-storage` / `-api` / `-dispatcher` ids, runtime ports (next free port, picked by whoever starts the process), spawn folders under `STUDIO_REPOS_ROOT`.
 15. [015 – Security baseline](./015-security-baseline.md) — loopback bind, CORS allowlist, fail-closed timing-safe secrets, body limits, generic errors, no secrets in `NEXT_PUBLIC_*`.
 
 ## How to use

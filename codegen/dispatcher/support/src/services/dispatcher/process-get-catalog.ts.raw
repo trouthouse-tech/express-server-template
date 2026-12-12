@@ -1,4 +1,3 @@
-import { DEFAULT_PORT } from '../../config/project';
 import type { DispatcherCatalogResponse } from '../../model/dispatcher-catalog';
 import { getDispatcherCatalogSnapshot } from '../registry/dispatcher-catalog-snapshot';
 import { ensureDispatcherCatalogLoaded } from '../registry/ensure-dispatcher-catalog-loaded';
@@ -9,8 +8,8 @@ const readGatewayPublicBaseUrl = (): string => {
   if (fromEnv) {
     return fromEnv.replace(/\/+$/, '');
   }
-  const port = process.env.PORT?.trim() || String(DEFAULT_PORT);
-  return `http://127.0.0.1:${port}`;
+  // index.ts sets PORT to the port this dispatcher listens on.
+  return `http://127.0.0.1:${process.env.PORT?.trim()}`;
 };
 
 /**

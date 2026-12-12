@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
-# Smoke test for the <%= it.dispatcher.name %> project dispatcher (port <%= it.dispatcher.ports.dispatcher %>).
+# Smoke test for the <%= it.dispatcher.name %> project dispatcher. It runs on a runtime port: set BASE to
+# http://127.0.0.1:<port> (the gateway's runtime-ports.json or the dispatcher's startup log shows it).
 set -euo pipefail
 
-BASE="${BASE:-http://127.0.0.1:<%= it.dispatcher.ports.dispatcher %>}"
+BASE="${BASE:?Set BASE to the dispatcher URL, e.g. http://127.0.0.1:3003}"
 GATE="${GATE:?Set GATE to DISPATCHER_GATE_SECRET}"
 ADMIN="${ADMIN:?Set ADMIN to DISPATCHER_INFRA_ADMIN_SECRET}"
 

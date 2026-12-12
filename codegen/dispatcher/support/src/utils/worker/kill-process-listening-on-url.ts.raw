@@ -22,7 +22,11 @@ const readProcessGroupId = (pid: number): number | null => {
 export const killProcessListeningOnUrl = (upstreamBaseUrl: string): void => {
   try {
     const url = new URL(upstreamBaseUrl);
-    const port = url.port || (url.protocol === 'https:' ? '443' : '80');
+    // No port (autoPort service not running): nothing of ours listens; never fall back to 80/443.
+    const port = url.port;
+    if (!port || port === '0') {
+      return;
+    }
     const output = execSync(`lsof -ti tcp:${port} -sTCP:LISTEN`, { encoding: 'utf8' }).trim();
     if (!output) {
       return;

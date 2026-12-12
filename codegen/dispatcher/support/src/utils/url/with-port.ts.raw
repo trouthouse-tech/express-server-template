@@ -1,0 +1,11 @@
+/**
+ * Returns the URL with its port replaced. Port 0 marks an autoPort worker that is not running (no
+ * address): probes and proxies to it fail fast instead of reaching whatever else holds a port.
+ */
+export const withPort = (baseUrl: string, port: number): string => {
+  const url = new URL(baseUrl.trim());
+  url.port = String(port);
+  const text = url.toString();
+  // Keep the configured form (no trailing slash) unless the input had a path.
+  return url.pathname === '/' && !baseUrl.trim().endsWith('/') ? text.replace(/\/$/, '') : text;
+};

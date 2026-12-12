@@ -1,0 +1,52 @@
+import net from 'node:net';
+
+/** Lowest port handed to autoPort services (same floor as the hub and the main gateway). */
+const minPort = (): number => Number(process.env.DISPATCHER_AUTO_PORT_MIN ?? 3002);
+
+const MAX_ATTEMPTS = 2000;
+
+/**
+ * Fixed ports that are never handed out: hub web/API, main gateway, local scheduler and the express
+ * gateway pair. `DISPATCHER_RESERVED_PORTS` (comma-separated) adds more.
+ */
+const reservedPorts = (): Set<number> => {
+  const reserved = new Set([3000, 3001, 3010, 3022, 3114, 3115]);
+  for (const part of (process.env.DISPATCHER_RESERVED_PORTS ?? '').split(',')) {
+    const port = Number(part.trim());
+    if (Number.isInteger(port) && port > 0) reserved.add(port);
+  }
+  return reserved;
+};
+
+/** True when the port can be bound on the host right now. */
+const canBind = (port: number, host: string): Promise<boolean> =>
+  new Promise((resolve) => {
+    const server = net.createServer();
+    server.unref();
+    server.once('error', () => resolve(false));
+    server.listen({ port, host, exclusive: true }, () => {
+      server.close(() => resolve(true));
+    });
+  });
+
+/**
+ * The first port at or above the floor that is not reserved, not in `skip`, and can be bound on
+ * 127.0.0.1 and the wildcard address. `preferred` is tried first so a restarted service keeps its port.
+ */
+export const findFreePort = async (skip: Set<number>, preferred?: number): Promise<number> => {
+  const reserved = reservedPorts();
+  const isFree = async (port: number): Promise<boolean> =>
+    !reserved.has(port) &&
+    !skip.has(port) &&
+    (await canBind(port, '127.0.0.1')) &&
+    (await canBind(port, '0.0.0.0'));
+
+  if (preferred && preferred > 0 && (await isFree(preferred))) {
+    return preferred;
+  }
+  const start = minPort();
+  for (let port = start; port < start + MAX_ATTEMPTS && port <= 65535; port += 1) {
+    if (await isFree(port)) return port;
+  }
+  throw new Error(`No free port in ${start}-${start + MAX_ATTEMPTS - 1}`);
+};

@@ -6,7 +6,7 @@
       "id": <%~ it.h.json(it.dispatcher.service_ids.storage) %>,
       "displayName": <%~ it.h.json(it.dispatcher.name + ' Storage Express') %>,
       "pathPrefix": "/api/storage",
-      "upstreamBaseUrl": "http://127.0.0.1:<%= it.dispatcher.ports.storage %>",
+      "upstreamBaseUrl": "http://127.0.0.1",
       "healthPath": "/api/storage/health",
       "healthIsPublic": true,
       "proxyPathsAllowlist": ["/api/storage/health", "/api/storage/meta"],
@@ -18,8 +18,8 @@
       "spawn": {
         "cwd": <%~ it.h.json(it.dispatcher.cwd.storage) %>,
         "startCommand": "npm run start",
+        "autoPort": true,
         "env": {
-          "PORT": "<%= it.dispatcher.ports.storage %>",
           "STORAGE_BIND_HOST": "127.0.0.1"
         },
         "credentials": [
@@ -31,7 +31,7 @@
       "id": <%~ it.h.json(it.dispatcher.service_ids.api) %>,
       "displayName": <%~ it.h.json(it.dispatcher.name + ' API') %>,
       "pathPrefix": <%~ it.h.json(it.dispatcher.api_path_prefix) %>,
-      "upstreamBaseUrl": "http://127.0.0.1:<%= it.dispatcher.ports.api %>",
+      "upstreamBaseUrl": "http://127.0.0.1",
       "healthPath": "/api/health",
       "dependsOn": [<%~ it.h.json(it.dispatcher.service_ids.storage) %>],
       "proxyPathsAllowlist": ["/api/health"],
@@ -41,11 +41,10 @@
       "spawn": {
         "cwd": <%~ it.h.json(it.dispatcher.cwd.express) %>,
         "startCommand": "npm run start",
+        "autoPort": true,
         "env": {
-          "PORT": "<%= it.dispatcher.ports.api %>",
           "NODE_ENV": "development",
-          "CANONICAL_DATA_ACCESS_MODE": "direct",
-          "STORAGE_URL": "http://127.0.0.1:<%= it.dispatcher.ports.storage %>"
+          "CANONICAL_DATA_ACCESS_MODE": "direct"
         },
         "credentials": [
           { "name": <%~ it.h.json(it.dispatcher.secrets.storage) %>, "childEnv": "STORAGE_SECRET" }

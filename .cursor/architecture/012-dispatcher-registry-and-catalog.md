@@ -17,7 +17,7 @@ A project dispatcher needs two lists: the upstream services it may spawn and pro
 | `{project}-storage` | `/api/storage` | `inject-from-env`, header `x-storage-secret`, env `{PREFIX}_STORAGE_DISPATCHER_SECRET` | `/api/storage/health`, `/api/storage/meta` | `npm run start` |
 | `{project}-api` | `/api/data` | `none` | `/api/health` | `npm run start` |
 
-- `upstreamBaseUrl` is always `http://127.0.0.1:{port}` (validated at load).
+- `upstreamBaseUrl` is always loopback (validated at load): `http://127.0.0.1` with `spawn.autoPort: true`, so the dispatcher adds the runtime port it picks at spawn (ADR 014).
 - `spawn.cwd` is an absolute path under `DISPATCHER_SPAWN_ROOTS` (ADR 014).
 - Keep `proxyPathsAllowlist` minimal; gate paths come from the catalog.
 
@@ -38,7 +38,7 @@ A project dispatcher needs two lists: the upstream services it may spawn and pro
 
 ## API spawn env, CORS and route patterns (2026-12)
 
-- The API service spawns with `CANONICAL_DATA_ACCESS_MODE=direct` and `STORAGE_URL=http://127.0.0.1:{storage port}` next to `PORT` and `NODE_ENV`; `STORAGE_SECRET` comes from the paired credential. Without them the API cannot reach storage.
+- The API service spawns with `CANONICAL_DATA_ACCESS_MODE=direct` and `STORAGE_URL` (storage's live address) next to the picked `PORT` and `NODE_ENV`; `STORAGE_SECRET` comes from the paired credential. Without them the API cannot reach storage.
 - `setupEarlyMiddleware` calls `parseCorsOrigins(process.env.CORS_ALLOWED_ORIGINS)`. The dispatcher's copy of the helper has the base template's signature, so whichever copy the repo holds works; `.env.example` sets `CORS_ALLOWED_ORIGINS` to the dispatcher web origin.
 - Catalog rows may use `:param` segments (`/api/data/things/:id`). `isCatalogGatewayPathAllowed` matches them with `matchRoutePattern` (one non-empty segment per `:param`), the same rule as the main gateway, so the API's `proxyPathsAllowlist` stays `["/api/health"]` and every data route must be a catalog row (storage template ADR 012).
 

@@ -28,6 +28,10 @@
         "spawn": {
           "type": "object",
           "properties": {
+            "autoPort": {
+              "type": "boolean",
+              "description": "Runtime port (ADR 014): this dispatcher picks the next free port right before spawn and passes it as PORT. upstreamBaseUrl then has no port."
+            },
             "credentials": {
               "type": "array",
               "description": "Runtime-issued secrets: generated in memory by this dispatcher and injected into the child env at spawn. No .env entry needed.",

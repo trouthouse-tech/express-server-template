@@ -29,7 +29,7 @@ The **template agent** in Code Control edits this folder (plus the scaffold and 
 ## Template data (`it`)
 
 - `it.role`, `it.kind`, `it.version`, `it.vocabulary`, `it.standard_columns` (sorted), `it.tables`, `it.migrations.next`
-- `it.dispatcher` (kind `dispatcher` only, else null): `project_id`, `name`, `description`, `env_prefix`, `session_slug`, `ports` (`dispatcher`, `storage`, `api`, `web`), `service_ids` (`storage`, `api`, `gateway`), `repos` (`storage`, `express`, `dispatcher`, `dispatcher_web`), `spawn_root`, `cwd` (same keys as `repos`), `gateway_path_prefix`, `api_path_prefix`, `secrets` (`main_gate`, `main_admin`, `storage`), `endpoints` (`id`, `service_id`, `method`, `path`, `summary`, `requires_body`, `sort_order`)
+- `it.dispatcher` (kind `dispatcher` only, else null): `project_id`, `name`, `description`, `env_prefix`, `session_slug`, `delivered`, `service_ids` (`storage`, `api`, `gateway`), `repos` (`storage`, `express`, `dispatcher`, `dispatcher_web`), `spawn_root`, `cwd` (same keys as `repos`), `gateway_path_prefix`, `api_path_prefix`, `secrets` (`main_gate`, `main_admin`, `storage`), `endpoints` (`id`, `service_id`, `method`, `path`, `summary`, `requires_body`, `sort_order`)
 - per table / operation: `it.crud`, `it.table`, `it.names` (`table`, `entity`, `folder`, `Entity`, `Things`, `entityCamel`, `thingsCamel`), `it.columns`, `it.index`, `it.op` (`kind`, `name`, `file`, `column`)
 - `it.h`: string helpers (`pascal`, `kebab`, `camel`, `upperFirst`, `camelToKebab`, `indexName`, `sqlQuote`, `tsQuote`, `json`, `oneLine`, `docText`, `reEscape`)
 

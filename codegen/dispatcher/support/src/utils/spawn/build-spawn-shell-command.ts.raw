@@ -1,18 +1,27 @@
 import { API_SERVICE_ID, STORAGE_SERVICE_ID } from '../../config/project';
 import type { RegisteredService } from '../../model/registered-service';
 import { readStorageUpstreamBaseUrl } from '../../services/storage-client/read-storage-service';
+import { getRuntimePort } from '../../services/runtime-ports/runtime-port-store';
 
 const ALLOWED_START = /^npm run (dev|start)$/;
 
 const escapeShellDoubleQuoted = (value: string): string => value.replace(/"/g, '\\"');
 
 /**
- * Non-secret spawn env, exported after the login profile loads: registry spawn env plus what the
- * API needs to reach storage on loopback (CANONICAL_DATA_ACCESS_MODE=direct, STORAGE_URL).
+ * Non-secret spawn env, exported after the login profile loads: registry spawn env, the leased PORT for
+ * an autoPort service, plus what the API needs to reach storage on loopback
+ * (CANONICAL_DATA_ACCESS_MODE=direct, STORAGE_URL = storage's live address).
  * Secrets (STORAGE_SECRET etc.) arrive via spawn({ env }) as runtime credentials, never here.
  */
 const resolveSpawnEnv = (service: RegisteredService): Record<string, string> => {
   const env = { ...(service.spawn?.env ?? {}) };
+  if (service.spawn?.autoPort) {
+    const port = getRuntimePort(service.id);
+    if (!port) {
+      throw new Error(`Service ${service.id} is autoPort but has no leased port`);
+    }
+    env.PORT = String(port);
+  }
   if (service.id !== API_SERVICE_ID) {
     return env;
   }

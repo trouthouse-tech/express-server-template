@@ -7,4 +7,9 @@ export type ServiceSpawnConfig = {
   shellInit?: string;
   /** Runtime-issued secrets injected into the child env at spawn (gateway ADR 015). */
   credentials?: SpawnCredential[];
+  /**
+   * Runtime port: the dispatcher picks the next free port right before spawn and passes it as PORT.
+   * `upstreamBaseUrl` then has no port; while the service is stopped its address carries port 0.
+   */
+  autoPort?: boolean;
 };

@@ -13,8 +13,8 @@ Each project that runs on the studio sits behind the main on-device gateway (`on
 ### 1) Topology
 
 ```text
-gate client -> main gateway :3010 -> project dispatcher :{dispatcher port} -> storage :{storage port}
-                                                                      \-> API     :{api port}
+gate client -> main gateway :3010 -> project dispatcher :{runtime port} -> storage :{runtime port}
+                                                                   \-> API     :{runtime port}
 ```
 
 - The dispatcher, storage and API all bind `127.0.0.1`. Only the main gateway listens on the LAN.
@@ -31,7 +31,7 @@ gate client -> main gateway :3010 -> project dispatcher :{dispatcher port} -> st
 
 | File | Owner |
 |------|-------|
-| `src/config/project.ts` | Generated: project id, name, service ids, storage secret env name, ports |
+| `src/config/project.ts` | Generated: project id, name, service ids, storage secret env name (no ports, ADR 014) |
 | `dispatcher.services.json`, `dispatcher.projects.json`, `dispatcher.catalog.json` | Generated from the dispatcher plan (ADR 012) |
 | Everything else under `src/` | Generic dispatcher code, the same in every project. Fix bugs here in the template, not per project. |
 

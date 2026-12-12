@@ -1,20 +1,34 @@
 import type { RegistryFile } from '../../model/registry-file';
 import type { RegisteredService } from '../../model/registered-service';
+import { withPort } from '../../utils/url/with-port';
+import { getRuntimePort, onRuntimePortsChanged } from '../runtime-ports/runtime-port-store';
 import { buildPathMatcher, type PathMatcher } from './build-path-matcher';
 
 export type RegistrySnapshot = {
+  /** Services with live addresses: an autoPort service's upstream carries its leased port. */
   file: RegistryFile;
+  /** The registry as configured (dispatcher.services.json). */
+  rawFile: RegistryFile;
   servicesById: Map<string, RegisteredService>;
   pathMatcher: PathMatcher;
 };
 
-export const buildRegistrySnapshot = (file: RegistryFile): RegistrySnapshot => {
+/** An autoPort service's upstream with its leased port, or port 0 while it is not running. */
+const withRuntimeAddress = (service: RegisteredService): RegisteredService => {
+  if (!service.spawn?.autoPort) {
+    return service;
+  }
+  return { ...service, upstreamBaseUrl: withPort(service.upstreamBaseUrl, getRuntimePort(service.id) ?? 0) };
+};
+
+export const buildRegistrySnapshot = (rawFile: RegistryFile): RegistrySnapshot => {
+  const file: RegistryFile = { ...rawFile, services: rawFile.services.map(withRuntimeAddress) };
   const servicesById = new Map<string, RegisteredService>();
   for (const service of file.services) {
     servicesById.set(service.id, service);
   }
   const pathMatcher = buildPathMatcher(file.services, file.gatewayPublicPaths ?? []);
-  return { file, servicesById, pathMatcher };
+  return { file, rawFile, servicesById, pathMatcher };
 };
 
 let currentSnapshot: RegistrySnapshot | null = null;
@@ -29,3 +43,10 @@ export const getRegistrySnapshot = (): RegistrySnapshot => {
   }
   return currentSnapshot;
 };
+
+// A lease taken or released moves an autoPort service: rebuild addresses from the raw registry.
+onRuntimePortsChanged(() => {
+  if (currentSnapshot) {
+    currentSnapshot = buildRegistrySnapshot(currentSnapshot.rawFile);
+  }
+});

@@ -11,6 +11,7 @@ import { killProcessListeningOnUrl } from '../../utils/worker/kill-process-liste
 import { reportSessionStartForService } from '../main-gateway-session-report/report-session-for-service';
 import { needsCredentialRefresh } from '../runtime-credentials';
 import { stopService } from './stop-service';
+import { processLeaseRuntimePort, releaseRuntimePort } from '../runtime-ports';
 
 const healthTimeoutMs = (): number =>
   Number(process.env.DISPATCHER_SPAWN_HEALTH_TIMEOUT_MS ?? 120_000);
@@ -21,6 +22,17 @@ const maxConcurrentStarts = (): number =>
   Number(process.env.DISPATCHER_MAX_CONCURRENT_STARTS ?? 2);
 
 let globalStartsInFlight = 0;
+
+/**
+ * Dependency addresses each service was spawned with. The API gets storage's URL at spawn; if storage
+ * has since restarted on another port, the API is replaced so it points at the live one.
+ */
+const spawnedWithDependencies = new Map<string, string>();
+
+const dependencyAddresses = (service: RegisteredService): string =>
+  (service.dependsOn ?? [])
+    .map((id) => getRegistrySnapshot().servicesById.get(id)?.upstreamBaseUrl ?? '')
+    .join('|');
 
 const mutexes = new Map<string, Promise<void>>();
 const ensurePromises = new Map<
@@ -89,7 +101,7 @@ export const ensureServiceReady = async (
 
   const promise = withServiceMutex(serviceId, async () => {
     const snapshot = getRegistrySnapshot();
-    const service = snapshot.servicesById.get(serviceId);
+    let service = snapshot.servicesById.get(serviceId);
     if (!service) {
       throw new ServiceUnavailableError(`Unknown service: ${serviceId}`);
     }
@@ -111,6 +123,15 @@ export const ensureServiceReady = async (
     }
 
     await replaceWorkerWithStaleCredentials(service);
+
+    const dependencies = dependencyAddresses(service);
+    const spawnedWith = spawnedWithDependencies.get(serviceId);
+    if (spawnedWith !== undefined && spawnedWith !== dependencies) {
+      console.log(`📤 [lifecycle] ${serviceId} was started against moved dependencies; replacing`);
+      spawnedWithDependencies.delete(serviceId);
+      await stopService(serviceId);
+      service = getRegistrySnapshot().servicesById.get(serviceId) ?? service;
+    }
 
     if (await probeServiceHealth(service)) {
       const manifest = readWorkerManifest(serviceId);
@@ -145,20 +166,31 @@ export const ensureServiceReady = async (
     console.log(`🚀 [lifecycle] Spawning ${serviceId}`);
 
     let pid = 0;
+    let port: number | null = null;
+    let healthy = false;
     let logPath = workerLogPath(serviceId);
     try {
       if (!checkSpawnRateLimit(serviceId)) {
         throw new ServiceUnavailableError('Spawn rate limit exceeded');
       }
-      const spawned = spawnService(service);
+      if (service.spawn.autoPort) {
+        // Take a port now; the snapshot rebuilds, so re-read the service for its new address.
+        port = await processLeaseRuntimePort(serviceId);
+        service = getRegistrySnapshot().servicesById.get(serviceId) ?? service;
+      }
+      const spawnTarget = service;
+      if (!spawnTarget.spawn) {
+        throw new ServiceUnavailableError(`Upstream not available: ${serviceId}`);
+      }
+      const spawned = spawnService(spawnTarget);
       pid = spawned.pid;
       logPath = spawned.logPath;
       writeWorkerManifest({
-        serviceId: service.id,
+        serviceId: spawnTarget.id,
         pid,
-        port: null,
+        port,
         logPath,
-        cwd: service.spawn.cwd,
+        cwd: spawnTarget.spawn.cwd,
         phase: 'starting',
         startedAt: new Date().toISOString(),
         startedBy: 'gateway',
@@ -167,24 +199,26 @@ export const ensureServiceReady = async (
 
       const started = Date.now();
       while (Date.now() - started < healthTimeoutMs()) {
-        if (await probeServiceHealth(service)) {
+        if (await probeServiceHealth(spawnTarget)) {
           writeWorkerManifest({
-            serviceId: service.id,
+            serviceId: spawnTarget.id,
             pid,
-            port: null,
+            port,
             logPath,
-            cwd: service.spawn.cwd,
+            cwd: spawnTarget.spawn.cwd,
             phase: 'running',
             startedAt: new Date().toISOString(),
             lastHealthAt: new Date().toISOString(),
             startedBy: 'gateway',
           });
           setRuntimeStatus(serviceId, 'healthy', { pid });
-          await reportSessionStartForService(service, {
+          await reportSessionStartForService(spawnTarget, {
             pid,
             logPath,
             spawnTrigger: 'child_proxy',
           });
+          spawnedWithDependencies.set(serviceId, dependencies);
+          healthy = true;
           console.log(`✅ [lifecycle] ${serviceId} healthy`);
           return { spawned: true, spawnedDependencies };
         }
@@ -193,10 +227,16 @@ export const ensureServiceReady = async (
 
       const tail = readWorkerLogTail(logPath, 40);
       const message = `Health timeout for ${serviceId}${tail ? `\n${tail}` : ''}`;
-      setRuntimeStatus(serviceId, 'failed', { lastError: message, pid });
+      // Don't leave a worker running on a port this dispatcher is about to forget.
+      await stopService(serviceId);
+      setRuntimeStatus(serviceId, 'failed', { lastError: message, pid: null });
       throw new ServiceUnavailableError(message);
     } finally {
       globalStartsInFlight = Math.max(0, globalStartsInFlight - 1);
+      // A start that never got healthy (spawn error, timeout) gives its port back.
+      if (port !== null && !healthy) {
+        releaseRuntimePort(serviceId);
+      }
     }
   });
 

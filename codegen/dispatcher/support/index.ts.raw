@@ -1,9 +1,11 @@
 import express from 'express';
 import dotenv from 'dotenv';
 
+// The PORT the main gateway passes at spawn (main gateway ADR 017) wins over a PORT left in .env.
+const parentPort = process.env.PORT;
 dotenv.config({ override: true });
+if (parentPort) process.env.PORT = parentPort;
 
-import { DEFAULT_PORT } from './src/config/project';
 import { loadRegistry } from './src/services/registry/load-registry';
 import { processReplaceStaleCredentialWorkers } from './src/services/runtime-credentials';
 import { processValidateProductionConfig } from './src/services/security/process-validate-production-config';
@@ -14,10 +16,13 @@ import { createDispatcherRouter } from './src/services/dispatcher/create-dispatc
 import { createProxyRouter } from './src/services/proxy/create-proxy-router';
 import { setupErrorHandling } from './src/services/middleware';
 import { startServer } from './src/services/server';
+import { findFreePort } from './src/services/runtime-ports/find-free-port';
 
 const bootstrap = async (): Promise<void> => {
   const app = express();
-  const PORT = Number(process.env.PORT) || DEFAULT_PORT;
+  // The main gateway passes PORT at spawn (its ADR 017). Run by hand without one: next free port.
+  const PORT = Number(process.env.PORT) || (await findFreePort(new Set()));
+  process.env.PORT = String(PORT);
   const HOST = process.env.DISPATCHER_BIND_HOST?.trim() || '127.0.0.1';
 
   processValidateProductionConfig();
