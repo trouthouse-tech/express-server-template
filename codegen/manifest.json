@@ -1186,6 +1186,17 @@
           "raw": true
         },
         {
+          "id": "support:src/services/worker-lifecycle/service-mutex.ts",
+          "path": "src/services/worker-lifecycle/service-mutex.ts",
+          "each": "once",
+          "roles": [
+            "dispatcher"
+          ],
+          "mode": "if_missing",
+          "template": "dispatcher/support/src/services/worker-lifecycle/service-mutex.ts.raw",
+          "raw": true
+        },
+        {
           "id": "support:src/services/worker-lifecycle/spawn-service.ts",
           "path": "src/services/worker-lifecycle/spawn-service.ts",
           "each": "once",

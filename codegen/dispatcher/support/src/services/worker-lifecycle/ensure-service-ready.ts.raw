@@ -12,6 +12,7 @@ import { reportSessionStartForService } from '../main-gateway-session-report/rep
 import { needsCredentialRefresh } from '../runtime-credentials';
 import { stopService } from './stop-service';
 import { processLeaseRuntimePort, releaseRuntimePort } from '../runtime-ports';
+import { withServiceMutex } from './service-mutex';
 
 const healthTimeoutMs = (): number =>
   Number(process.env.DISPATCHER_SPAWN_HEALTH_TIMEOUT_MS ?? 120_000);
@@ -34,7 +35,6 @@ const dependencyAddresses = (service: RegisteredService): string =>
     .map((id) => getRegistrySnapshot().servicesById.get(id)?.upstreamBaseUrl ?? '')
     .join('|');
 
-const mutexes = new Map<string, Promise<void>>();
 const ensurePromises = new Map<
   string,
   Promise<{ spawned: boolean; spawnedDependencies: string[] }>
@@ -44,21 +44,6 @@ const sleep = (ms: number): Promise<void> =>
   new Promise((resolve) => {
     setTimeout(resolve, ms);
   });
-
-const withServiceMutex = async <T>(serviceId: string, fn: () => Promise<T>): Promise<T> => {
-  const previous = mutexes.get(serviceId) ?? Promise.resolve();
-  let release: () => void = () => {};
-  const gate = new Promise<void>((resolve) => {
-    release = resolve;
-  });
-  mutexes.set(serviceId, previous.then(() => gate));
-  await previous;
-  try {
-    return await fn();
-  } finally {
-    release();
-  }
-};
 
 /**
  * A running worker that declares runtime credentials but did not receive them from this process

@@ -25,6 +25,7 @@ gate client -> main gateway :3010 -> project dispatcher :{runtime port} -> stora
 
 - Services start on the first request that needs them and stop after proxying when `DISPATCHER_STOP_WORKERS_AFTER_PROXY=true`.
 - A service is stopped only when no in-flight request still needs it. Every proxied request holds its service and everything it `dependsOn` (`joinEphemeralHolds` + `collectDependencyIds`), whether it started them or found them running; the last request to release stops them. Without this, a request that finds storage already running can lose it mid-call when another request finishes (API sees `ECONNRESET` on storage).
+- Stops and starts of a service never overlap: both run under one per-service lock (`withServiceMutex`). Every proxied request (and catalog read) marks its service and dependencies in use (`beginWorkerUse` / `endWorkerUse`) before the ready check; a stop whose last hold released waits until nothing uses the worker, then re-checks under the lock. Without this, a request arriving during the ~5 s stop could start a fresh worker that the stop then killed as an "orphan listener" on the same port (`ECONNRESET` in the API).
 - Catalog reads start storage briefly (`withEphemeralStorageForCatalog`) and stop it after when `DISPATCHER_STOP_STORAGE_AFTER_CATALOG=true`.
 - Spawned storage and API lifetimes are reported to the main gateway (`MAIN_GATEWAY_URL`, `MAIN_GATEWAY_PROJECT_ID`), which owns the session tables (gateway ADR 012).
 

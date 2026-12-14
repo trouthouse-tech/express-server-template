@@ -1,11 +1,16 @@
 import { readStopWorkersAfterProxy } from '../../utils/worker/read-stop-workers-after-proxy-config';
 import { readStopStorageAfterCatalog } from '../../utils/worker/read-stop-storage-after-catalog-config';
 import { stopService } from './stop-service';
+import { withServiceMutex } from './service-mutex';
 
 type ReleaseReason = 'catalog' | 'proxy';
 
 const refCounts = new Map<string, number>();
 const pinnedWorkers = new Set<string>();
+/** Requests currently using a worker (from before its ready check until the response is sent). */
+const inUse = new Map<string, number>();
+/** Workers whose last hold released with stop policy on; stopped once nothing uses them. */
+const stopPending = new Map<string, ReleaseReason>();
 
 /**
  * Admin start — do not stop this worker after catalog/proxy ephemeral release.
@@ -39,10 +44,6 @@ const releaseOne = async (serviceId: string, reason: ReleaseReason): Promise<voi
     return;
   }
 
-  if (isWorkerPinned(serviceId)) {
-    return;
-  }
-
   const shouldStop =
     reason === 'catalog'
       ? readStopStorageAfterCatalog()
@@ -51,10 +52,58 @@ const releaseOne = async (serviceId: string, reason: ReleaseReason): Promise<voi
     return;
   }
 
-  await stopService(serviceId);
-  const label =
-    reason === 'catalog' ? 'after catalog read' : 'after proxy';
-  console.log(`📤 [lifecycle] Stopped ${serviceId} ${label}`);
+  stopPending.set(serviceId, reason);
+  await stopIfIdle(serviceId);
+};
+
+/**
+ * Stops a worker whose stop is pending, under its service lock, only if no hold, request or admin pin
+ * still needs it. A request that arrived meanwhile keeps the worker running; its end retries the stop.
+ */
+const stopIfIdle = async (serviceId: string): Promise<void> => {
+  if (!stopPending.has(serviceId)) {
+    return;
+  }
+  await withServiceMutex(serviceId, async () => {
+    const reason = stopPending.get(serviceId);
+    if (
+      !reason ||
+      (refCounts.get(serviceId) ?? 0) > 0 ||
+      (inUse.get(serviceId) ?? 0) > 0 ||
+      isWorkerPinned(serviceId)
+    ) {
+      return;
+    }
+    stopPending.delete(serviceId);
+    await stopService(serviceId);
+    const label = reason === 'catalog' ? 'after catalog read' : 'after proxy';
+    console.log(`📤 [lifecycle] Stopped ${serviceId} ${label}`);
+  });
+};
+
+/**
+ * Marks workers as in use by one request. Call before `ensureServiceReady`, so a stop that is pending
+ * or racing cannot take the worker away mid-request; pair with `endWorkerUse`.
+ */
+export const beginWorkerUse = (serviceIds: string[]): void => {
+  for (const serviceId of new Set(serviceIds)) {
+    inUse.set(serviceId, (inUse.get(serviceId) ?? 0) + 1);
+  }
+};
+
+/**
+ * Ends one request's use of workers; runs any stop that was waiting for them to go idle.
+ */
+export const endWorkerUse = async (serviceIds: string[]): Promise<void> => {
+  for (const serviceId of [...new Set(serviceIds)].reverse()) {
+    const current = (inUse.get(serviceId) ?? 0) - 1;
+    if (current > 0) {
+      inUse.set(serviceId, current);
+    } else {
+      inUse.delete(serviceId);
+    }
+    await stopIfIdle(serviceId);
+  }
 };
 
 /**
