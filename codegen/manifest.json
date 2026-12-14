@@ -1120,6 +1120,17 @@
           "raw": true
         },
         {
+          "id": "support:src/services/worker-lifecycle/collect-dependency-ids.ts",
+          "path": "src/services/worker-lifecycle/collect-dependency-ids.ts",
+          "each": "once",
+          "roles": [
+            "dispatcher"
+          ],
+          "mode": "if_missing",
+          "template": "dispatcher/support/src/services/worker-lifecycle/collect-dependency-ids.ts.raw",
+          "raw": true
+        },
+        {
           "id": "support:src/services/worker-lifecycle/ensure-service-ready.ts",
           "path": "src/services/worker-lifecycle/ensure-service-ready.ts",
           "each": "once",

@@ -24,6 +24,7 @@ gate client -> main gateway :3010 -> project dispatcher :{runtime port} -> stora
 ### 2) Lazy workers
 
 - Services start on the first request that needs them and stop after proxying when `DISPATCHER_STOP_WORKERS_AFTER_PROXY=true`.
+- A service is stopped only when no in-flight request still needs it. Every proxied request holds its service and everything it `dependsOn` (`joinEphemeralHolds` + `collectDependencyIds`), whether it started them or found them running; the last request to release stops them. Without this, a request that finds storage already running can lose it mid-call when another request finishes (API sees `ECONNRESET` on storage).
 - Catalog reads start storage briefly (`withEphemeralStorageForCatalog`) and stop it after when `DISPATCHER_STOP_STORAGE_AFTER_CATALOG=true`.
 - Spawned storage and API lifetimes are reported to the main gateway (`MAIN_GATEWAY_URL`, `MAIN_GATEWAY_PROJECT_ID`), which owns the session tables (gateway ADR 012).
 

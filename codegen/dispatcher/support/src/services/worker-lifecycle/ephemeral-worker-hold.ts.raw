@@ -67,6 +67,19 @@ export const retainEphemeralWorkers = (serviceIds: string[]): void => {
 };
 
 /**
+ * Joins holds that are already open: for each worker another request is holding, take one more hold so
+ * the worker is not stopped while this request still uses it. Returns the ids joined; release them with
+ * `releaseEphemeralWorkers` when the request ends. Workers nobody holds are left alone.
+ */
+export const joinEphemeralHolds = (serviceIds: string[]): string[] => {
+  const joined = [...new Set(serviceIds)].filter((serviceId) => (refCounts.get(serviceId) ?? 0) > 0);
+  for (const serviceId of joined) {
+    retainOne(serviceId);
+  }
+  return joined;
+};
+
+/**
  * Drops holds; may stop workers when the last hold releases and stop policy allows.
  */
 export const releaseEphemeralWorkers = async (
