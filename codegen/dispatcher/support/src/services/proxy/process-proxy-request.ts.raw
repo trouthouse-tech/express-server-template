@@ -6,6 +6,7 @@ import { matchGateSecret } from '../security/read-gate-config';
 import { getRegistrySnapshot } from '../registry/registry-snapshot';
 import { readSingleHeader } from '../../utils/http/read-single-header';
 import { ensureServiceReady } from '../worker-lifecycle/ensure-service-ready';
+import { collectDependencyIds } from '../worker-lifecycle/collect-dependency-ids';
 import { buildUpstreamHeaders } from './build-upstream-headers';
 import { buildUpstreamUrl } from './build-upstream-url';
 import { formatServiceUnavailableError } from './format-service-unavailable-error';
@@ -13,6 +14,7 @@ import { formatUpstreamUnreachableError } from './format-upstream-unreachable-er
 import { reportSessionActivityForService } from '../main-gateway-session-report/report-session-for-service';
 import { ensureDispatcherCatalogLoaded } from '../registry/ensure-dispatcher-catalog-loaded';
 import {
+  joinEphemeralHolds,
   retainEphemeralWorkers,
   releaseEphemeralWorkers,
 } from '../worker-lifecycle/ephemeral-worker-hold';
@@ -78,8 +80,12 @@ export const processProxyRequest = async (req: Request, res: Response): Promise<
     if (ready.spawned) {
       spawnedServiceIds.push(service.id);
     }
-    if (readStopWorkersAfterProxy() && spawnedServiceIds.length > 0) {
-      retainEphemeralWorkers(spawnedServiceIds);
+    if (readStopWorkersAfterProxy()) {
+      if (spawnedServiceIds.length > 0) retainEphemeralWorkers(spawnedServiceIds);
+      // Workers another in-flight request started: hold them too, or that request's release stops
+      // them under this one (ECONNRESET / 502 on overlapping calls).
+      const alreadyRunning = [service.id, ...collectDependencyIds(service.id)].filter((id) => !spawnedServiceIds.includes(id));
+      spawnedServiceIds = [...spawnedServiceIds, ...joinEphemeralHolds(alreadyRunning)];
     }
     // A runtime-port service got its address when it started: read it again (ADR 014).
     service = getRegistrySnapshot().servicesById.get(service.id) ?? service;

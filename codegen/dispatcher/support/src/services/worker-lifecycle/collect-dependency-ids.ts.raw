@@ -1,0 +1,19 @@
+import { getRegistrySnapshot } from '../registry/registry-snapshot';
+
+/**
+ * Every service `serviceId` depends on, directly or through others (`dependsOn`; the registry rejects
+ * cycles at load).
+ */
+export const collectDependencyIds = (serviceId: string): string[] => {
+  const { servicesById } = getRegistrySnapshot();
+  const result: string[] = [];
+  const visit = (id: string): void => {
+    for (const dep of servicesById.get(id)?.dependsOn ?? []) {
+      if (result.includes(dep)) continue;
+      result.push(dep);
+      visit(dep);
+    }
+  };
+  visit(serviceId);
+  return result;
+};
