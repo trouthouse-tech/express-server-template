@@ -23,11 +23,11 @@ export const withEphemeralStorageForCatalog = async <T>(work: () => Promise<T>):
   try {
     return await work();
   } finally {
+    // Stop failures are logged inside these calls; endWorkerUse must run whatever happens before it.
     try {
       await releaseEphemeralWorkers([storageId], 'catalog');
+    } finally {
       await endWorkerUse([storageId]);
-    } catch (error) {
-      console.warn(`⚠️ [lifecycle] Stop after catalog failed for ${storageId}:`, error);
     }
   }
 };
