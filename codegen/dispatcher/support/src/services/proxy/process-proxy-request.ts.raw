@@ -187,13 +187,13 @@ export const processProxyRequest = async (req: Request, res: Response): Promise<
     });
   } finally {
     clearTimeout(timeout);
+    // Stop failures are logged inside these calls; endWorkerUse must run whatever happens before it.
     try {
       if (readStopWorkersAfterProxy() && spawnedServiceIds.length > 0) {
         await releaseEphemeralWorkers(spawnedServiceIds, 'proxy');
       }
+    } finally {
       await endWorkerUse(usedServiceIds);
-    } catch (stopError) {
-      console.warn(`⚠️ [lifecycle] Stop after proxy failed:`, stopError);
     }
   }
 };

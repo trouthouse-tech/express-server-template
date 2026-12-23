@@ -32,7 +32,11 @@ const retainOne = (serviceId: string): void => {
   refCounts.set(serviceId, (refCounts.get(serviceId) ?? 0) + 1);
 };
 
-const releaseOne = async (serviceId: string, reason: ReleaseReason): Promise<void> => {
+/**
+ * Drops one hold. When it was the last and stop policy allows, marks the worker's stop as pending; the stop
+ * itself runs in `runPendingStops`. Synchronous, so a failed stop can never leave a hold behind.
+ */
+const releaseOne = (serviceId: string, reason: ReleaseReason): void => {
   const current = refCounts.get(serviceId) ?? 0;
   if (current <= 0) {
     return;
@@ -53,7 +57,6 @@ const releaseOne = async (serviceId: string, reason: ReleaseReason): Promise<voi
   }
 
   stopPending.set(serviceId, reason);
-  await stopIfIdle(serviceId);
 };
 
 /**
@@ -92,18 +95,35 @@ export const beginWorkerUse = (serviceIds: string[]): void => {
 };
 
 /**
- * Ends one request's use of workers; runs any stop that was waiting for them to go idle.
+ * Tries each pending stop in turn. A stop that fails is logged and does not keep the others from running;
+ * never throws, so callers' counts stay balanced.
+ */
+const runPendingStops = async (serviceIds: string[]): Promise<void> => {
+  for (const serviceId of serviceIds) {
+    try {
+      await stopIfIdle(serviceId);
+    } catch (error) {
+      console.warn(`⚠️ [lifecycle] Stop of ${serviceId} failed:`, error);
+    }
+  }
+};
+
+/**
+ * Ends one request's use of workers; runs any stop that was waiting for them to go idle. Every count is
+ * dropped before any stop runs, and stop failures are logged, not thrown: a failed stop cannot leave a
+ * worker marked in use forever.
  */
 export const endWorkerUse = async (serviceIds: string[]): Promise<void> => {
-  for (const serviceId of [...new Set(serviceIds)].reverse()) {
+  const ids = [...new Set(serviceIds)].reverse();
+  for (const serviceId of ids) {
     const current = (inUse.get(serviceId) ?? 0) - 1;
     if (current > 0) {
       inUse.set(serviceId, current);
     } else {
       inUse.delete(serviceId);
     }
-    await stopIfIdle(serviceId);
   }
+  await runPendingStops(ids);
 };
 
 /**
@@ -129,13 +149,16 @@ export const joinEphemeralHolds = (serviceIds: string[]): string[] => {
 };
 
 /**
- * Drops holds; may stop workers when the last hold releases and stop policy allows.
+ * Drops holds; may stop workers when the last hold releases and stop policy allows. Every hold is dropped
+ * before any stop runs, and stop failures are logged, not thrown.
  */
 export const releaseEphemeralWorkers = async (
   serviceIds: string[],
   reason: ReleaseReason,
 ): Promise<void> => {
-  for (const serviceId of [...new Set(serviceIds)].reverse()) {
-    await releaseOne(serviceId, reason);
+  const ids = [...new Set(serviceIds)].reverse();
+  for (const serviceId of ids) {
+    releaseOne(serviceId, reason);
   }
+  await runPendingStops(ids);
 };
